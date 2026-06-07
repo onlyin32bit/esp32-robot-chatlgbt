@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"
+    />
+    <title>robot</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        font-family: sans-serif;
+      }
+      body {
+        background: #f9f9f9;
+        color: #222;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        overflow: hidden;
+      }
+      .hdr {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 15px;
+        border-bottom: 1px solid #ddd;
+        background: #fff;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #e53e3e;
+        display: inline-block;
+      }
+      .dot.on {
+        background: #38a169;
+      }
+      .grid {
+        display: flex;
+        flex: 1;
+        overflow: hidden;
+      }
+      @media (max-width: 768px) {
+        .grid {
+          flex-direction: column;
+          overflow-y: auto;
+        }
+      }
+      .panel {
+        padding: 15px;
+        flex: 1;
+        border-right: 1px solid #ddd;
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        overflow-y: auto;
+      }
+      button,
+      input[type="range"] {
+        padding: 8px 12px;
+        border: 1px solid #ccc;
+        background: #fff;
+        border-radius: 4px;
+        cursor: pointer;
+        color: #333;
+        font-size: 13px;
+      }
+      button:hover {
+        background: #f1f5f9;
+      }
+      button.active {
+        background: #e2e8f0;
+        border-color: #94a3b8;
+        font-weight: bold;
+      }
+      .joy {
+        width: 140px;
+        height: 140px;
+        border-radius: 50%;
+        border: 1px solid #ccc;
+        background: #fff;
+        position: relative;
+        margin: 0 auto;
+      }
+      .knob {
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        background: #cbd5e1;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        border: 1px solid #94a3b8;
+      }
+      .knob.idle {
+        transition: transform 0.1s;
+      }
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 45px);
+        gap: 5px;
+        margin: 0 auto;
+        justify-content: center;
+      }
+      .dpad > div {
+        border: 1px solid #ccc;
+        background: #fff;
+        text-align: center;
+        line-height: 45px;
+        cursor: pointer;
+        border-radius: 4px;
+        user-select: none;
+      }
+      .dpad > div:active,
+      .dpad > div.active {
+        background: #e2e8f0;
+      }
+      .dpad [data-d="u"] {
+        grid-column: 2;
+      }
+      .dpad [data-d="l"] {
+        grid-column: 1;
+      }
+      .dpad [data-d="r"] {
+        grid-column: 3;
+      }
+      .dpad [data-d="d"] {
+        grid-column: 2;
+        grid-row: 3;
+      }
+      .tele {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        font-size: 12px;
+      }
+      .tele > div {
+        border: 1px solid #eee;
+        padding: 8px;
+        background: #fff;
+        border-radius: 4px;
+      }
+      .log {
+        flex: 1;
+        background: #fff;
+        border: 1px solid #ccc;
+        overflow-y: auto;
+        padding: 8px;
+        font-family: monospace;
+        font-size: 11px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 5px 0;
+      }
+      .lbl {
+        font-size: 13px;
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hdr">
+      <b>Bot Dashboard</b>
+      <div>
+        <span
+          class="dot"
+          id="dot"
+        ></span>
+        <span id="stxt">Offline</span>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <div
+          class="joy"
+          id="jBase"
+        >
+          <div
+            class="knob idle"
+            id="jKnob"
+          ></div>
+        </div>
+        <div class="dpad">
+          <div data-d="u">W</div>
+          <div data-d="l">A</div>
+          <div data-d="r">D</div>
+          <div data-d="d">S</div>
+        </div>
+        <div style="text-align: center; font-size: 11px; color: #777">
+          Supports WASD/QE/Shift/Ctrl on desktop
+        </div>
+        <hr style="border: none; border-top: 1px dashed #ddd" />
+        <div class="row">
+          <span class="lbl">GPIO 25 (PWM)</span><button id="b25">OFF</button>
+        </div>
+        <div class="row">
+          <span class="lbl">GPIO 32 (Gradual)</span
+          ><button id="b32">OFF</button>
+        </div>
+        <div class="row">
+          <span class="lbl">Servo 6+7</span><button id="b67">0°</button>
+        </div>
+        <div class="row">
+          <span class="lbl">Servo 5</span><button id="b5">0°</button>
+        </div>
+        <div class="row">
+          <span class="lbl">Servo 4</span
+          ><input
+            type="range"
+            id="s4"
+            min="0"
+            max="255"
+            value="128"
+          /><span
+            id="t4"
+            style="min-width: 30px; text-align: right"
+            >90°</span
+          >
+        </div>
+        <button
+          id="bst"
+          style="width: 100%; font-weight: bold; padding: 12px"
+        >
+          Boost (Shift)
+        </button>
+      </div>
+      <div class="panel">
+        <div class="tele">
+          <div>M1: <span id="v-fl">0</span></div>
+          <div>M2: <span id="v-fr">0</span></div>
+          <div>M3: <span id="v-rl">0</span></div>
+          <div>M4: <span id="v-rr">0</span></div>
+          <div>P25: <span id="v-p25">0%</span></div>
+          <div>P32: <span id="v-p32">0%</span></div>
+          <div>S6+7: <span id="v-s67">90°</span></div>
+          <div>S5: <span id="v-s5">0°</span></div>
+          <div style="grid-column: span 2">S4: <span id="v-s4">90°</span></div>
+        </div>
+        <div
+          class="row"
+          style="margin-top: 10px"
+        >
+          <span class="lbl"><b>Logs</b></span
+          ><button
+            onclick="cons.innerHTML = ''"
+            style="padding: 4px 8px; font-size: 11px"
+          >
+            Clear
+          </button>
+        </div>
+        <div
+          class="log"
+          id="cons"
+        ></div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        let drive = 0,
+          strafe = 0,
+          turn = 0,
+          boost = 0;
+        let pin25State = 0,
+          pin32State = 0,
+          servo67State = 0,
+          servo5State = 0,
+          servo4Val = 128;
+        let wsConn = null,
+          isAlive = false;
+
+        const $ = (id) => document.getElementById(id);
+        const dotEl = $("dot"),
+          stxtEl = $("stxt");
+        const joyBase = $("jBase"),
+          joyKnob = $("jKnob");
+        const consoleEl = $("cons"),
+          boostBtn = $("bst");
+        const btn25 = $("b25"),
+          btn32 = $("b32");
+        const btn67 = $("b67"),
+          btn5 = $("b5");
+        const slider4 = $("s4"),
+          text4 = $("t4");
+
+        function updateButton(btn, state, textOn, textOff) {
+          btn.className = state ? "active" : "";
+          btn.innerText = state ? textOn : textOff;
+        }
+
+        btn25.onclick = () => {
+          pin25State ^= 1;
+          updateButton(btn25, pin25State, "ON", "OFF");
+        };
+        btn32.onclick = () => {
+          pin32State ^= 1;
+          updateButton(btn32, pin32State, "ON", "OFF");
+        };
+        btn67.onclick = () => {
+          servo67State ^= 1;
+          updateButton(btn67, servo67State, "70°", "0°");
+        };
+        btn5.onclick = () => {
+          servo5State ^= 1;
+          updateButton(btn5, servo5State, "180°", "0°");
+        };
+        slider4.oninput = () => {
+          servo4Val = slider4.value;
+          text4.innerText = Math.round((servo4Val * 180) / 255) + "°";
+        };
+
+        function printLog(msg) {
+          const line = document.createElement("div");
+          line.innerText = "[" + new Date().toLocaleTimeString() + "] " + msg;
+          consoleEl.append(line);
+          consoleEl.scrollTop = consoleEl.scrollHeight;
+          if (consoleEl.children.length > 50) consoleEl.firstChild.remove();
+        }
+
+        function initWebSocket() {
+          try {
+            wsConn = new WebSocket("ws://" + location.host + "/ws");
+          } catch (err) {
+            setTimeout(initWebSocket, 2000);
+            return;
+          }
+          wsConn.binaryType = "arraybuffer";
+          wsConn.onopen = () => {
+            isAlive = true;
+            dotEl.className = "dot on";
+            stxtEl.innerText = "Online";
+          };
+          wsConn.onclose = () => {
+            isAlive = false;
+            dotEl.className = "dot";
+            stxtEl.innerText = "Offline";
+            setTimeout(initWebSocket, 2000);
+          };
+          wsConn.onmessage = (event) => {
+            if (typeof event.data === "string") {
+              if (event.data.startsWith("log:")) printLog(event.data.slice(4));
+            } else {
+              const speeds = new Int16Array(event.data);
+              const len = speeds.length;
+              if (len >= 4) {
+                $("v-fl").innerText = speeds[0];
+                $("v-fr").innerText = speeds[1];
+                $("v-rl").innerText = speeds[2];
+                $("v-rr").innerText = speeds[3];
+              }
+              if (len >= 6) {
+                pin25State = speeds[4] > 0 ? 1 : 0;
+                pin32State = speeds[5] > 0 ? 1 : 0;
+                updateButton(btn25, pin25State, "ON", "OFF");
+                updateButton(btn32, pin32State, "ON", "OFF");
+                $("v-p25").innerText =
+                  Math.round((speeds[4] * 100) / 255) + "%";
+                $("v-p32").innerText =
+                  Math.round((speeds[5] * 100) / 255) + "%";
+              }
+              if (len >= 9) {
+                servo67State = speeds[6] < 2000 ? 1 : 0;
+                servo5State = speeds[7] > 1500 ? 1 : 0;
+                updateButton(btn67, servo67State, "70°", "0°");
+                updateButton(btn5, servo5State, "180°", "0°");
+                if (document.activeElement !== slider4) {
+                  slider4.value = Math.round(((speeds[8] - 500) * 255) / 2000);
+                  text4.innerText =
+                    Math.round((slider4.value * 180) / 255) + "°";
+                }
+                $("v-s67").innerText =
+                  Math.max(0, Math.round(((speeds[6] - 500) * 180) / 2000)) +
+                  "°";
+                $("v-s5").innerText =
+                  Math.max(0, Math.round(((speeds[7] - 500) * 180) / 2000)) +
+                  "°";
+                $("v-s4").innerText =
+                  Math.max(0, Math.round(((speeds[8] - 500) * 180) / 2000)) +
+                  "°";
+              }
+            }
+          };
+        }
+        initWebSocket();
+
+        const sendBuffer = new ArrayBuffer(9);
+        const sendView = new Int8Array(sendBuffer);
+        setInterval(() => {
+          if (isAlive && wsConn && wsConn.readyState === 1) {
+            sendView[0] = drive;
+            sendView[1] = strafe;
+            sendView[2] = turn;
+            sendView[3] = boost;
+            sendView[4] = pin25State;
+            sendView[5] = pin32State;
+            sendView[6] = servo67State;
+            sendView[7] = servo5State;
+            sendView[8] = servo4Val;
+            wsConn.send(sendBuffer);
+          }
+        }, 30);
+
+        let touchId = null,
+          isMouseActive = false;
+
+        function updateJoystick(x, y) {
+          const rect = joyBase.getBoundingClientRect();
+          const maxRadius = rect.width / 2 - 25;
+          let dx = x - (rect.left + rect.width / 2);
+          let dy = y - (rect.top + rect.height / 2);
+          const distance = Math.hypot(dx, dy);
+
+          if (distance > maxRadius) {
+            dx = (dx / distance) * maxRadius;
+            dy = (dy / distance) * maxRadius;
+          }
+
+          joyKnob.className = "knob";
+          joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+          strafe = Math.round((dx / maxRadius) * 127);
+          drive = Math.round((-dy / maxRadius) * 127);
+        }
+
+        function resetJoystick() {
+          joyKnob.className = "knob idle";
+          joyKnob.style.transform = "";
+          strafe = 0;
+          drive = 0;
+          evalKeyboard();
+        }
+
+        joyBase.ontouchstart = (e) => {
+          e.preventDefault();
+          touchId = e.changedTouches[0].identifier;
+          updateJoystick(
+            e.changedTouches[0].clientX,
+            e.changedTouches[0].clientY,
+          );
+        };
+        joyBase.ontouchmove = (e) => {
+          e.preventDefault();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchId) {
+              updateJoystick(
+                e.changedTouches[i].clientX,
+                e.changedTouches[i].clientY,
+              );
+            }
+          }
+        };
+        joyBase.ontouchend = (e) => {
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === touchId) {
+              touchId = null;
+              resetJoystick();
+            }
+          }
+        };
+        joyBase.onmousedown = (e) => {
+          isMouseActive = true;
+          updateJoystick(e.clientX, e.clientY);
+        };
+        window.onmousemove = (e) => {
+          if (isMouseActive) updateJoystick(e.clientX, e.clientY);
+        };
+        window.onmouseup = () => {
+          if (isMouseActive) {
+            isMouseActive = false;
+            resetJoystick();
+          }
+        };
+
+        const padState = { u: false, d: false, l: false, r: false };
+        function updateDpad() {
+          turn = (padState.r ? 127 : 0) - (padState.l ? 128 : 0);
+          if (touchId === null && !isMouseActive && !isKeyboardActive()) {
+            drive = (padState.u ? 127 : 0) - (padState.d ? 128 : 0);
+          }
+        }
+
+        document.querySelectorAll(".dpad div").forEach((btn) => {
+          const dir = btn.getAttribute("data-d");
+          btn.onmousedown = btn.ontouchstart = (ev) => {
+            ev.preventDefault();
+            padState[dir] = true;
+            btn.className = "active";
+            updateDpad();
+          };
+          btn.onmouseup =
+            btn.ontouchend =
+            btn.onmouseleave =
+              () => {
+                if (padState[dir]) {
+                  padState[dir] = false;
+                  btn.className = "";
+                  updateDpad();
+                }
+              };
+        });
+
+        boostBtn.onmousedown = boostBtn.ontouchstart = (e) => {
+          e.preventDefault();
+          boost = 1;
+          boostBtn.className = "active";
+        };
+        boostBtn.onmouseup =
+          boostBtn.ontouchend =
+          boostBtn.onmouseleave =
+            () => {
+              boost = 0;
+              boostBtn.className = "";
+            };
+
+        const keys = {};
+        function isKeyboardActive() {
+          return (
+            keys.w ||
+            keys.s ||
+            keys.a ||
+            keys.d ||
+            keys.q ||
+            keys.e ||
+            keys.ctrl ||
+            keys.shift
+          );
+        }
+
+        function evalKeyboard() {
+          if (!isKeyboardActive()) {
+            if (touchId === null && !isMouseActive) {
+              drive = strafe = turn = boost = 0;
+            }
+            return;
+          }
+
+          drive = strafe = turn = 0;
+          boost = keys.shift ? 1 : 0;
+
+          if (keys.ctrl) {
+            if (keys.q) {
+              drive = 127;
+              strafe = -128;
+            } else if (keys.e) {
+              drive = 127;
+              strafe = 127;
+            } else if (keys.a) {
+              drive = -128;
+              strafe = -128;
+            } else if (keys.d) {
+              drive = -128;
+              strafe = 127;
+            }
+          } else {
+            if (keys.w) drive = 127;
+            else if (keys.s) drive = -128;
+
+            if (keys.q) strafe = -128;
+            else if (keys.e) strafe = 127;
+
+            if (keys.a) turn = -128;
+            else if (keys.d) turn = 127;
+          }
+        }
+
+        window.onkeydown = (e) => {
+          let key = e.key.toLowerCase();
+          if (key === "control") key = "ctrl";
+          keys[key] = true;
+          keys.ctrl = e.ctrlKey;
+          keys.shift = e.shiftKey;
+          evalKeyboard();
+        };
+
+        window.onkeyup = (e) => {
+          let key = e.key.toLowerCase();
+          if (key === "control") key = "ctrl";
+          keys[key] = false;
+          keys.ctrl = e.ctrlKey;
+          keys.shift = e.shiftKey;
+          evalKeyboard();
+        };
+
+        document.oncontextmenu = (e) => e.preventDefault();
+      })();
+    </script>
+  </body>
+</html>
